@@ -1,7 +1,6 @@
 from enum import Enum
 from dataclasses import dataclass, field
 from typing import Any
-# from abc import ABC, abstractproperty
 
 def remove_space(value: str | None) -> str | None:
     """Normalize leading and trailing whitespace."""
@@ -46,7 +45,6 @@ class SingletonNode(Node): ...
 @dataclass(slots=True)
 class DocumentNode(ContainerNode):
     nodes: list[Node] = field(default_factory=list)
-
 
 ########## Text Based ###########
 

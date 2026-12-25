@@ -394,41 +394,26 @@ def _lift_titles_from_align(nodes: list[Node]) -> list[Node]:
 
     return result
 
-def is_list_node(node):
-    return isinstance(node, ListNode)
-
-
-def is_pagebreak(node):
-    return isinstance(node, PageBreakNode)
-
-
-def is_continue(node):
-    return isinstance(node, ContinueNode)
-
 
 def is_whitespace(node):
     return isinstance(node, TextNode) and not node.value.strip()
 
 
-def get_continue_type(node):
-    """Return 'ol' or 'ul' from a ContinueNode."""
-    return getattr(node, "item", None)
 
-
-def list_matches_continue(list_node, continue_node):
+def list_matches_continue(list_node: ListNode, continue_node: ContinueNode):
     """Check whether a list matches a Continue marker."""
-    item_type = get_continue_type(continue_node)
+    item_type = continue_node.item
 
-    if item_type == "ol":
+    if item_type == Cntn.OL:
         return list_node.ordered is True
 
-    if item_type == "ul":
+    if item_type == Cntn.UL:
         return list_node.ordered is False
 
     return False
 
 
-def find_previous_list(nodes, continue_node):
+def find_previous_list(nodes: list[Node], continue_node: ContinueNode):
     """
     Find the nearest preceding compatible list.
 
@@ -438,12 +423,12 @@ def find_previous_list(nodes, continue_node):
     for index in range(len(nodes) - 1, -1, -1):
         node = nodes[index]
 
-        if is_list_node(node):
+        if isinstance(node, ListNode):
             if list_matches_continue(node, continue_node):
                 return index
             return None
 
-        if is_pagebreak(node) or is_whitespace(node):
+        if isinstance(node, PageBreakNode) or is_whitespace(node):
             continue
 
         return None
@@ -469,7 +454,10 @@ def _continue_lists(nodes: list[Node]) -> list[Node]:
     for node in nodes:
         if active_list is not None:
             if isinstance(node, ListNode):
-                if list_matches_continue(node, active_list_continue):
+                if (
+                    isinstance(active_list_continue, ContinueNode) and
+                    list_matches_continue(node, active_list_continue)
+                ):
                     active_list.nodes.extend(node.nodes)
 
                     # The list continuation is complete.
