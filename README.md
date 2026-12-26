@@ -3,7 +3,7 @@ A publishing system to fetch Wikisource text, parse it, convert to AST, then tra
 Still WIP
 
 ## Running
-For now [Nakshathrangalude_Naattil_1965](ml.wikisource.org/wiki/സൂചിക:Nakshathrangalude_Naattil_1965.pdf) has been tested. see [Nakshathrangalude_Naattil_1965/process.py](./Nakshathrangalude_Naattil_1965/process.py) for all steps
+For now [Nakshathrangalude_Naattil_1965](https://ml.wikisource.org/wiki/സൂചിക:Nakshathrangalude_Naattil_1965.pdf) has been tested. see [Nakshathrangalude_Naattil_1965/process.py](./Nakshathrangalude_Naattil_1965/process.py) for all steps
 
 For Getting started:
 ```sh
