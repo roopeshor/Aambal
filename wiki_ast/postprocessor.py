@@ -1,4 +1,7 @@
+from typing import cast
 from wiki_ast.ast_node import *
+from wiki_ast.parser import parse_inline
+import re
 # Template aliases
 TEMPLATE_ALIASES = {
     "c": "c",
@@ -13,6 +16,7 @@ TEMPLATE_ALIASES = {
     "pic": "pic",
     "wikipagebreak": "pagebreak",
     "continue": "continue",
+    "heading": "heading",
 }
 
 FONT_SCALAR_TAGS = {
@@ -99,7 +103,7 @@ def _make_sic(template: TemplateNode):
 
 def _make_fig(template: TemplateNode):
     src = _get_positional_non_node_arg(template, 0)
-    caption = _get_positional_non_node_arg(template, 1)
+    caption = parse_inline(_get_positional_non_node_arg(template, 1))
     fig_align = _get_positional_non_node_arg(template, 2)
     cap_pos = _get_positional_non_node_arg(template, 3)
     return ImageNode(
@@ -131,6 +135,31 @@ def _make_pagebreak(template: TemplateNode) -> PageBreakNode:
     global PAGE_CNT
     PAGE_CNT += 1
     return PageBreakNode(page=PAGE_CNT)
+
+def _make_heading(template: TemplateNode) -> TitleNode:
+    align = _get_positional_non_node_arg(template, 3)
+    nodes = _get_positional_argument(template, 0)
+    if align != "":
+        nodes: list[Node] = [AlignNode(
+            nodes=nodes,
+            align=align
+        )]
+    return TitleNode(
+        nodes=nodes,
+        level=int(_get_positional_non_node_arg(template, 1)),
+    )
+
+def _make_continue(N: TemplateNode) -> ContinueNode | TemplateNode:
+    if N.nodes[0].value == "ol" or N.nodes[0].value == "ul":
+        level = int(N.nodes[1].value) if len(N.nodes) > 1 else 1
+        item = Cntn.OL if N.nodes[0].value == "ol" else Cntn.UL
+        return ContinueNode(
+            item=item,
+            args={
+                "level": level
+            }
+        )
+    return N
 
 def _hierarchize_nodes(nodes: list[Node]) -> list[Node]:
     """
@@ -196,6 +225,36 @@ def _remove_tags(nodes: list[Node], rm_tags: list[str]) -> list[Node]:
         result.append(node)
     return result
 
+def _remove_templates(nodes: list[Node], rm_temps: list[type]) -> list[Node]:
+    result = []
+    for node in nodes:
+        if node.__class__ in rm_temps: continue
+        elif isinstance(node, ContainerNode):
+            node.nodes = _remove_templates(node.nodes, rm_temps)
+        result.append(node)
+    return result
+
+def _replace_templates(nodes: list[Node], replacements: list[type], replacement: Node) -> list[Node]:
+    result = []
+    for node in nodes:
+        if node.__class__ in replacements:
+            node = replacement
+        elif isinstance(node, ContainerNode):
+            node.nodes = _replace_templates(node.nodes, replacements, replacement)
+        result.append(node)
+    return result
+
+def prefix_imgsrc(nodes: list[Node], prefix="") -> list[Node]:
+    result = []
+    for node in nodes:
+        if isinstance(node, ImageNode):
+            if node.target:
+                node.target = f"{prefix}{node.target}"
+        elif isinstance(node, ContainerNode):
+            node.nodes = prefix_imgsrc(node.nodes, prefix=prefix)
+        result.append(node)
+    return result
+
 def _rm_ws_around_hw(nodes: list[Node]) -> list[Node]:
     i = 0
     result = []
@@ -223,16 +282,18 @@ def _join_hw(nodes: list[Node]) -> list[Node]:
         if isinstance(N, HWSNode):
             N = N.full
             last_hws_i = i-1
-
         elif isinstance(N, TextNode):
             if N.value.strip() != "":
                 # something is wrong
                 last_hws_i = -1
         elif isinstance(N, HWENode):
             N = N.full
-            # matching full value
-            if last_hws_i >= 0 and N.value == result[last_hws_i].value:
-                continue
+            if last_hws_i >= 0:
+                prev = nodes[last_hws_i]
+                # matching full value
+                if isinstance(prev, HWSNode) and N.value == prev.full.value:
+                    last_hws_i = -1
+                    continue
         elif isinstance(N, ContainerNode):
             last_hws_i = -1
             N.nodes = _join_hw(N.nodes)
@@ -254,16 +315,10 @@ def _substitute_templates(nodes: list[Node]) -> list[Node]:
             elif template_type == "hw": N = _make_hyph_word(N)
             elif template_type == "pic": N = _make_fig(N)
             elif template_type == "pagebreak": N = _make_pagebreak(N)
-            elif template_type == "continue":
-                if N.nodes[0].value == "ol" or N.nodes[0].value == "ul":
-                    level = int(N.nodes[1].value) if len(N.nodes) > 1 else 1
-                    item = Cntn.OL if N.nodes[0].value == "ol" else Cntn.UL
-                    N = ContinueNode(
-                        item=item,
-                        args={
-                            "level": level
-                        }
-                    )
+            elif template_type == "heading":
+                result.append(TextNode(value="\n\n")) # minor fix to make heads appear in next line
+                N = _make_heading(N)
+            elif template_type == "continue": N = _make_continue(N)
         elif isinstance(N, ContainerNode):
             N.nodes = _substitute_templates(N.nodes)
         result.append(N)
@@ -284,7 +339,7 @@ def _fold_font_sizes(nodes: list[Node], font_scale=1.0) -> list[Node]:
         result.append(node)
     return result
 
-def _remove_ws_from_titles(nodes: list[Node]) -> list[Node]:
+def _remove_ws_from_title(nodes: list[Node]) -> list[Node]:
     result = []
     for node in nodes:
         if isinstance(node, TitleNode):
@@ -306,6 +361,9 @@ def _merge_adjacent_textnode(nodes: list[Node]) -> list[Node]:
     for node in nodes:
         if isinstance(node, ContainerNode):
             node.nodes = _merge_adjacent_textnode(node.nodes)
+            if isinstance(node, SectionNode):
+                node.title.nodes= _merge_adjacent_textnode(node.title.nodes)
+
             result.append(node)
             continue
         if ((not isinstance(node, TextNode))
@@ -394,55 +452,51 @@ def _lift_titles_from_align(nodes: list[Node]) -> list[Node]:
 
     return result
 
-
-def is_whitespace(node):
+def _is_whitespace(node):
     return isinstance(node, TextNode) and not node.value.strip()
 
-
-
-def list_matches_continue(list_node: ListNode, continue_node: ContinueNode):
+def _list_matches_continue(list_node: ListNode, continue_node: ContinueNode):
     """Check whether a list matches a Continue marker."""
     item_type = continue_node.item
 
     if item_type == Cntn.OL:
         return list_node.ordered is True
-
     if item_type == Cntn.UL:
         return list_node.ordered is False
 
     return False
 
-
-def find_previous_list(nodes: list[Node], continue_node: ContinueNode):
-    """
-    Find the nearest preceding compatible list.
-
-    Only PageBreak and whitespace nodes are allowed between
-    the list and the Continue marker.
-    """
+def _find_previous_list(
+    nodes: list[Node],
+    continue_node: ContinueNode,
+) -> int | None:
     for index in range(len(nodes) - 1, -1, -1):
         node = nodes[index]
 
         if isinstance(node, ListNode):
-            if list_matches_continue(node, continue_node):
-                return index
+            return (
+                index
+                if _list_matches_continue(node, continue_node)
+                else None
+            )
+
+        if isinstance(node, (SectionNode, TitleNode)):
             return None
 
-        if isinstance(node, PageBreakNode) or is_whitespace(node):
+        if isinstance(node, PageBreakNode) or _is_whitespace(node):
             continue
 
         return None
 
     return None
 
-
 def _continue_lists(nodes: list[Node]) -> list[Node]:
     """
     Merge fragmented lists across page breaks.
 
     A ContinueNode identifies the type of list being continued.
-    Intervening nodes are moved into the previous list's last item.
-    The next matching ListNode is merged into that list.
+    Intervening inline nodes are moved into the previous list's
+    last item. Structural nodes terminate the continuation.
     """
 
     result: list[Node] = []
@@ -453,38 +507,38 @@ def _continue_lists(nodes: list[Node]) -> list[Node]:
 
     for node in nodes:
         if active_list is not None:
-            if isinstance(node, ListNode):
+            if isinstance(node, SectionNode):
+                # A new section terminates list continuation.
+                active_list = None
+                active_item = None
+                active_list_continue = None
+
+            elif isinstance(node, ListNode):
                 if (
-                    isinstance(active_list_continue, ContinueNode) and
-                    list_matches_continue(node, active_list_continue)
+                    active_list_continue is not None
+                    and _list_matches_continue(node, active_list_continue)
                 ):
                     active_list.nodes.extend(node.nodes)
-
-                    # The list continuation is complete.
                     active_list = None
                     active_item = None
                     active_list_continue = None
                     continue
 
-                # A different list starts: end the continuation.
                 active_list = None
                 active_item = None
                 active_list_continue = None
 
             elif isinstance(node, ContinueNode):
-                if list_matches_continue(active_list, node):
+                if _list_matches_continue(active_list, node):
                     active_list_continue = node
                     continue
 
             else:
-                # Inline content between the two list fragments
-                # belongs to the previous list item.
                 if active_item is not None:
                     active_item.nodes.append(node)
                     continue
-
         if isinstance(node, ContinueNode):
-            list_index = find_previous_list(result, node)
+            list_index = _find_previous_list(result, node)
 
             if list_index is not None:
                 candidate = result[list_index]
@@ -493,29 +547,63 @@ def _continue_lists(nodes: list[Node]) -> list[Node]:
                     result.append(node)
                     continue
 
-                active_list = candidate
-                active_list_continue = node
-
-                if not active_list.nodes:
-                    active_list = None
-                    active_list_continue = None
+                if not candidate.nodes or not isinstance(
+                    candidate.nodes[-1], ListItemNode
+                ):
                     result.append(node)
                     continue
 
-                active_item = active_list.nodes[-1]
+                active_list = candidate
+                active_list_continue = node
+                active_item = candidate.nodes[-1]
 
-                # Move everything between the list and Continue
-                # into the previous list item's nodes.
                 trailing_nodes = result[list_index + 1:]
                 del result[list_index + 1:]
 
                 active_item.nodes.extend(trailing_nodes)
-
-                # Avoid this template in output.
                 continue
 
         result.append(node)
 
+    return result
+
+def _remove_formatters(nodes: list[Node]) -> list[Node]:
+    """actually does the thing. assumes its inside TitleNode.nodes"""
+    result = []
+    for node in nodes:
+        N = node
+        if isinstance(N, (AlignNode, FormatterNode)):
+            result.extend(_remove_formatters(N.nodes))
+            continue
+        elif isinstance(N, TextNode):
+            N.styles = set()
+            N.font_size = 1.0
+        result.append(N)
+    return result
+
+def _remove_fmts_from_title(nodes: list[Node]) -> list[Node]:
+    result = []
+    for node in nodes:
+        if isinstance(node, SectionNode):
+            node.title.nodes = _remove_formatters(node.title.nodes)
+        elif isinstance(node, TitleNode):
+            node.nodes = _remove_formatters(node.nodes)
+        elif isinstance(node, ContainerNode):
+            node.nodes = _remove_fmts_from_title(node.nodes)
+        result.append(node)
+    return result
+
+def _remove_breaks_from_title(nodes: list[Node]) -> list[Node]:
+    """basically replace LineBreak from titles with space"""
+    result = []
+    for node in nodes:
+        if isinstance(node, SectionNode):
+            node.title = cast(TitleNode, _remove_breaks_from_title([node.title])[0])
+        elif isinstance(node, TitleNode):
+            node.nodes = _replace_templates(node.nodes, [LineBreakNode], TextNode(value=" "))
+        elif isinstance(node, ContainerNode):
+            node.nodes = _remove_breaks_from_title(node.nodes)
+        result.append(node)
     return result
 
 def postprocess_ast(
@@ -524,7 +612,7 @@ def postprocess_ast(
     fold_font_sizes=True,
     substitute_templates=True,
     remove_empty_text=True,
-    remove_ws_from_titles=True,
+    remove_ws_from_title=True,
     merge_adjacent_textnodes=True,
     hierarchize_nodes=True,
     lift_titles_from_align=True,
@@ -532,6 +620,10 @@ def postprocess_ast(
     join_hw=True,
     eval_sic=True,
     continue_lists=True,
+    remove_fmts_from_title=True,
+    remove_breaks_from_title=True,
+    img_src_prefix="",
+    remove_templates: list[type]=[PageBreakNode],
 ) -> DocumentNode:
     """
     Run all post-processing transformations on a DocumentNode with given configs
@@ -550,12 +642,15 @@ def postprocess_ast(
     if substitute_templates    : ast.nodes = _substitute_templates(ast.nodes)
     if eval_sic                : ast.nodes = _eval_sic(ast.nodes)
     if fold_font_sizes         : ast.nodes = _fold_font_sizes(ast.nodes)
-    if remove_ws_from_titles   : ast.nodes = _remove_ws_from_titles(ast.nodes)
-    if hierarchize_nodes       : ast.nodes = _hierarchize_nodes(ast.nodes)
+    if remove_ws_from_title    : ast.nodes = _remove_ws_from_title(ast.nodes)
     if lift_titles_from_align  : ast.nodes = _lift_titles_from_align(ast.nodes)
+    if hierarchize_nodes       : ast.nodes = _hierarchize_nodes(ast.nodes)
     if continue_lists          : ast.nodes = _continue_lists(ast.nodes)
     if rm_ws_around_hw         : ast.nodes = _rm_ws_around_hw(ast.nodes)
     if join_hw                 : ast.nodes = _join_hw(ast.nodes)
+    if remove_breaks_from_title: ast.nodes = _remove_breaks_from_title(ast.nodes)
+    if remove_fmts_from_title  : ast.nodes = _remove_fmts_from_title(ast.nodes)
+    if remove_templates        : ast.nodes = _remove_templates(ast.nodes, remove_templates)
+    if img_src_prefix          : ast.nodes = prefix_imgsrc(ast.nodes, img_src_prefix)
     if merge_adjacent_textnodes: ast.nodes = _merge_adjacent_textnode(ast.nodes)
-
     return ast

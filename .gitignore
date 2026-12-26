@@ -2,4 +2,15 @@ __pycache__
 *.wiki
 *.dart
 *.json
-wiki_pub/USER_INFO.py
+vars/info.py
+test.py
+figs
+
+*.aux
+*.log
+*.out
+svg-inkscape
+
+# too heavy/unnecessary to upload
+*.pdf
+*.tex

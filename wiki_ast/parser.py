@@ -23,7 +23,6 @@ SRC_CODE_TAGS = {
     "syntaxhighlight",
     "source",
     "pre",
-    "nowiki",
 }
 
 HTML_HEADING_LEVELS = {
@@ -113,9 +112,10 @@ def parse_image_link(obj: wtp.WikiLink) -> ImageNode | None:
             options.append(part)
         else:
             caption_parts.append(part)
+    cp = "|".join(caption_parts)
     return ImageNode(
         target=filename.strip(),
-        caption="|".join(caption_parts) or None,
+        caption=parse_inline(cp) or [],
         options=options
     )
 
@@ -241,9 +241,10 @@ def parse_table(table: wtp.Table) -> TableNode:
         )
         row_cls = TableHeaderRow if is_header_row else TableRowNode
         rows.append(row_cls(nodes=cells))
+    cap = table.caption.strip() if table.caption else ""
     return TableNode(
         attrs=table.attrs,
-        caption=table.caption.strip() if table.caption else None,
+        caption=parse_inline(cap),
         nodes=rows
     )
 
@@ -418,12 +419,13 @@ def parse_inline(
                 title_nodes = trim_inline_nodes(
                     parse_inline(contents or "", styles)
                 )
-                nodes.append(
+                nodes.extend([
+                    TextNode(value="\n\n"),
                     TitleNode(
                         nodes=title_nodes,
                         level=HTML_HEADING_LEVELS[name],
                     )
-                )
+                ])
             elif name in HTML_FORMATTING:
                 nodes.extend(
                     parse_inline(
@@ -451,6 +453,12 @@ def parse_inline(
                     AlignNode(
                         align="center",
                         nodes=parse_inline(contents or "", styles)
+                    )
+                )
+            elif name == "nowiki":
+                nodes.append(
+                    TextNode(
+                        value=contents if contents else "",
                     )
                 )
             elif name == "math":

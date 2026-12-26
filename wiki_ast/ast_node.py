@@ -2,7 +2,7 @@ from enum import Enum
 from dataclasses import dataclass, field
 from typing import Any
 
-def remove_space(value: str | None) -> str | None:
+def _remove_space(value: str | None) -> str | None:
     """Normalize leading and trailing whitespace."""
     if value is None:
         return None
@@ -27,7 +27,7 @@ class TemplateArgument:
     positional: bool = True
 
     def __post_init__(self):
-        self.name = remove_space(self.name) or ""
+        self.name = _remove_space(self.name) or ""
 
 
 @dataclass(slots=True)
@@ -68,8 +68,8 @@ class LinkNode(SingletonNode):
     target: str = ""
     label: str | None = None
     def __post_init__(self):
-        self.target = remove_space(self.target) or ""
-        self.label = remove_space(self.label)
+        self.target = _remove_space(self.target) or ""
+        self.label = _remove_space(self.label)
 
 @dataclass(slots=True)
 class WikiLinkNode(LinkNode):
@@ -77,7 +77,7 @@ class WikiLinkNode(LinkNode):
 
     def __post_init__(self):
         super().__post_init__()
-        self.fragment = remove_space(self.fragment)
+        self.fragment = _remove_space(self.fragment)
 
 @dataclass(slots=True)
 class ExternalLinkNode(LinkNode): ...
@@ -104,7 +104,7 @@ class ListItemNode(ContainerNode):
 @dataclass(slots=True)
 class ImageNode(SingletonNode):
     target: str = ""
-    caption: str | None = None
+    caption: list[Node] = field(default_factory=list)
     attrs: dict[str, Any] = field(default_factory=dict)
     options: list[str] = field(default_factory=list)
 
@@ -148,7 +148,7 @@ class AlignNode(ContainerNode):
 @dataclass(slots=True)
 class TableNode(ContainerNode):
     nodes: list[TableRowNode|TableHeaderRow] = field(default_factory=list)
-    caption: str | None = None
+    caption: list[Node] = field(default_factory=list)
     attrs: dict[str, Any] = field(default_factory=dict)
 @dataclass(slots=True)
 class TableRowNode(ContainerNode):
@@ -176,7 +176,7 @@ class TemplateNode(ContainerNode):
     attrs: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
-        self.name = (remove_space(self.name) or "").lower()
+        self.name = (_remove_space(self.name) or "").lower()
 
 
 @dataclass(slots=True)

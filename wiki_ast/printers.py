@@ -264,6 +264,12 @@ def ast_repr(value, indent=0, step=2):
                     for child in field_value
                 ]
                 continue
+            if f.name == "caption":
+                items.extend([
+                    ast_repr(child, inner_indent, step)
+                    for child in field_value
+                ])
+                continue
             if (
                 f.name == "font_size"
                 and isinstance(value, TextNode)
