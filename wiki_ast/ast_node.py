@@ -117,6 +117,7 @@ class TitleNode(ContainerNode):
     nodes: list[Node] = field(default_factory=list)
     level: int = 0
     attrs: dict[str, Any] = field(default_factory=dict)
+    numbered: bool = True
 
 @dataclass(slots=True)
 class SectionNode(ContainerNode):

@@ -105,7 +105,7 @@ def _make_sic(template: TemplateNode):
 def _make_fig(template: TemplateNode):
     target = _get_positional_non_node_arg(template, 0)
     display_caption = parse_inline(_get_positional_non_node_arg(template, 1))
-    semantic_caption = parse_inline(_get_positional_non_node_arg(template, 2))
+    semantic_caption = parse_inline(_get_positional_non_node_arg(template, 2)) or display_caption
     fig_align = _get_positional_non_node_arg(template, 3) or "center"
     cap_pos = _get_positional_non_node_arg(template, 4) or "bottom"
     width = _get_positional_non_node_arg(template, 5)
@@ -144,7 +144,9 @@ def _make_pagebreak() -> PageBreakNode:
 
 def _make_heading(template: TemplateNode) -> TitleNode:
     align = _get_positional_non_node_arg(template, 3)
+    numbered = _get_positional_non_node_arg(template, 4) or "numbered"
     nodes = _get_positional_argument(template, 0)
+    print(template.nodes)
     if align != "":
         nodes: list[Node] = [AlignNode(
             nodes=nodes,
@@ -152,6 +154,7 @@ def _make_heading(template: TemplateNode) -> TitleNode:
         )]
     return TitleNode(
         nodes=nodes,
+        numbered=numbered != "unnumbered",
         level=int(_get_positional_non_node_arg(template, 1)),
     )
 
@@ -573,6 +576,122 @@ def _continue_lists(nodes: list[Node]) -> list[Node]:
 
     return result
 
+def _continue_tables(nodes: list[Node]) -> list[Node]:
+    """
+    Merge fragmented tables across page breaks.
+
+    A ContinueNode(item="table") identifies a table continuation.
+    The rows of the next table are appended to the previous table.
+
+    PageBreakNodes between the two tables are inserted into the
+    last cell of the previous table's last row.
+    """
+    result: list[Node] = []
+    i = 0
+    while i < len(nodes):
+        node = nodes[i]
+        if isinstance(node, ContainerNode) and not isinstance(node, (TableNode, TableRowNode)):
+            node.nodes = _continue_tables(node.nodes)
+        if isinstance(node, ContinueNode) and node.item == "table":
+            # Find the previous table in the result.
+            table_index = len(result) - 1
+            while table_index >= 0:
+                candidate = result[table_index]
+
+                if isinstance(candidate, TableNode): break
+                if isinstance(candidate, PageBreakNode) or (
+                    isinstance(candidate, TextNode)
+                    and not candidate.value.strip()
+                ):
+                    table_index -= 1
+                    continue
+                break
+            if table_index < 0 or not isinstance(
+                result[table_index], TableNode
+            ):
+                result.append(node)
+                i += 1
+                continue
+
+            previous_table = result[table_index]
+            # Collect nodes between the previous table and Continue.
+            preceding_breaks: list[PageBreakNode] = []
+            valid = True
+
+            for intervening in result[table_index + 1:]:
+                if isinstance(intervening, PageBreakNode):
+                    preceding_breaks.append(intervening)
+                elif isinstance(intervening, TextNode):
+                    if intervening.value.strip():
+                        valid = False
+                        break
+                else:
+                    valid = False
+                    break
+
+            if not valid:
+                result.append(node)
+                i += 1
+                continue
+
+            # Find the next table, allowing whitespace and page breaks.
+            following_breaks: list[PageBreakNode] = []
+            next_table_index = i + 1
+
+            while next_table_index < len(nodes):
+                candidate = nodes[next_table_index]
+                if isinstance(candidate, TableNode): break
+                if isinstance(candidate, PageBreakNode):
+                    following_breaks.append(candidate)
+                elif isinstance(candidate, TextNode):
+                    if candidate.value.strip(): break
+                else: break
+                next_table_index += 1
+            if (
+                next_table_index >= len(nodes)
+                or not isinstance(nodes[next_table_index], TableNode)
+            ):
+                result.append(node)
+                i += 1
+                continue
+
+            next_table = nodes[next_table_index]
+
+            # Validate the previous table's last row and cell.
+            if not previous_table.nodes or not isinstance(
+                previous_table.nodes[-1], TableRowNode
+            ):
+                result.append(node)
+                i += 1
+                continue
+
+            last_row = previous_table.nodes[-1]
+
+            if not last_row.nodes or not isinstance(
+                last_row.nodes[-1], TableCellNode
+            ):
+                result.append(node)
+                i += 1
+                continue
+
+            # Insert page breaks into the previous table's last cell.
+            last_cell = last_row.nodes[-1]
+            last_cell.nodes.extend(preceding_breaks + following_breaks)
+
+            # Merge the rows of the continued table.
+            previous_table.nodes.extend(next_table.nodes)
+
+            # Remove whitespace and page breaks after the previous table.
+            del result[table_index + 1:]
+
+            # Skip ContinueNode, intervening nodes, and the next table.
+            i = next_table_index + 1
+            continue
+        result.append(node)
+        i += 1
+
+    return result
+
 def _remove_formatters(nodes: list[Node]) -> list[Node]:
     """actually does the thing. assumes its inside TitleNode.nodes"""
     result = []
@@ -626,6 +745,7 @@ def postprocess_ast(
     join_hw=True,
     eval_sic=True,
     continue_lists=True,
+    continue_tables=True,
     remove_fmts_from_title=True,
     remove_breaks_from_title=True,
     img_src_prefix="",
@@ -652,6 +772,7 @@ def postprocess_ast(
     if lift_titles_from_align  : ast.nodes = _lift_titles_from_align(ast.nodes)
     if hierarchize_nodes       : ast.nodes = _hierarchize_nodes(ast.nodes)
     if continue_lists          : ast.nodes = _continue_lists(ast.nodes)
+    if continue_tables          : ast.nodes = _continue_tables(ast.nodes)
     if rm_ws_around_hw         : ast.nodes = _rm_ws_around_hw(ast.nodes)
     if join_hw                 : ast.nodes = _join_hw(ast.nodes)
     if remove_breaks_from_title: ast.nodes = _remove_breaks_from_title(ast.nodes)

@@ -34,11 +34,12 @@ class LatexConfig:
             self.preamble_base = (r"""\documentclass[twoside]{book}
 \usepackage{fontspec}
 \usepackage{graphicx}
+\usepackage{adjustbox}
 \usepackage{ulem}
 \usepackage{hyperref}
 \usepackage{array}
 \usepackage{longtable}
-\usepackage{tabularx}
+\usepackage{xltabular}
 \usepackage{amsmath,amssymb}
 \usepackage{polyglossia}
 \usepackage{svg}
@@ -46,6 +47,7 @@ class LatexConfig:
 \usepackage{bookmark}
 \usepackage{fancyhdr}
 \usepackage{titlesec}
+\usepackage[justification=centering]{caption}
 """
 rf"\usepackage[fontsize={self.font_size}pt]{{scrextend}}"
 r"""
@@ -100,7 +102,7 @@ class LatexGenerator:
             return self.render_title(node)
 
         if isinstance(node, LineBreakNode):
-            return r"\newline{}"
+            return r"\\"
 
         if isinstance(node, TeXNode):
             return self.render_tex(node)
@@ -229,9 +231,10 @@ class LatexGenerator:
 
         title = self.render_children(node.nodes)
         command = commands.get(node.level)
+        postfix = "" if node.numbered else "*"
 
         if command:
-            heading = rf"\{command}{{{title}}}" + "\n"
+            heading = rf"\{command}{postfix}{{{title}}}" + "\n"
         else:
             heading = title
 
@@ -320,11 +323,11 @@ class LatexGenerator:
         columns = "L" * len(cells)
 
         return (
-            "\n\\noindent\newcolumntype{{L}}{>{\raggedright\arraybackslash}X}\n\\begin{tabularx}{\\textwidth}{"
+            "\n\\noindent\newcolumntype{{L}}{>{\raggedright\arraybackslash}X}\n\\begin{xltabular}{\\textwidth}{"
             + columns
             + "}\n"
             + " & ".join(cells)
-            + "\n\\end{{tabularx}}\n"
+            + "\n\\end{{xltabular}}\n"
         )
 
     def render_lcr(self, node: LcrNode) -> str:
@@ -375,16 +378,16 @@ class LatexGenerator:
             options.append(f"width={self.config.image_width}")
 
         command = "includesvg" if filename.endswith("svg") else "includegraphics"
-        include = (
-            f"\\{command}["
+        include = (f"""\n\\maxsizebox{{{self.config.image_width}}}{{0.95\\textheight}}{{
+\\{command}["""
             + ",".join(options)
-            + "]{\\detokenize{\"" + filename + "\"}}"
+            + "]{\\detokenize{\"" + filename + "\"}}\n}\n"
         )
 
         if node.caption:
             caption = self.render_children(node.caption)
             return (
-                "\\begin{figure}[htbp]\n"
+                "\n\\begin{figure}[htbp]\n"
                 "\\centering"
                 + include +
                 f"\\caption{{{caption}}}\n"
@@ -392,7 +395,7 @@ class LatexGenerator:
             )
 
         return (
-            "\\begin{center}\n"
+            "\n\\begin{center}\n"
             + include +
             "\\end{center}\n"
         )
@@ -432,7 +435,7 @@ class LatexGenerator:
 
         output = [
             "\n\\begin{center}\n\\newcolumntype{L}{>{\\raggedright\\arraybackslash}X}",
-            f"\\begin{{tabularx}}{{\\textwidth}}{{{column_spec}}}",
+            f"\\begin{{xltabular}}{{\\textwidth}}{{{column_spec}}}",
             "\\hline",
         ]
 
@@ -452,7 +455,7 @@ class LatexGenerator:
             output.append("\\hline")
 
         output.extend([
-            "\\end{tabularx}\n",
+            "\\end{xltabular}\n",
             "\\end{center}\n",
         ])
 
