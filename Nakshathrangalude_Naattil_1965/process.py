@@ -23,7 +23,7 @@ DOC = "Nakshathrangalude_Naattil_1965"
 FOLDER = Path(DOC)
 
 wikitext = ""
-downloaded = False
+downloaded = 1
 if not downloaded:
     wikitext = download_book(
         f"സൂചിക:{DOC}.pdf",
@@ -35,9 +35,6 @@ if not downloaded:
 else:
     with open(FOLDER / "wikitext.wiki", "r") as f:
         wikitext = f.read()
-
-ast = build_ast(wikitext)
-ast = postprocess_ast(ast)
 
 def remove_heading_numbering(nodes: list[Node] | TitleNode) -> list[Node] | TitleNode:
     if isinstance(nodes, TitleNode):
@@ -56,6 +53,9 @@ def remove_heading_numbering(nodes: list[Node] | TitleNode) -> list[Node] | Titl
         results.append(node)
     return results
 
+ast = build_ast(wikitext)
+ast = postprocess_ast(ast)
+
 ast.nodes = cast(list[Node], remove_heading_numbering(ast.nodes))
 
 nodes = list_nodes(ast.nodes)
@@ -73,58 +73,13 @@ ast.nodes = prefix_imgsrc(ast.nodes, "figs/")
 with open(FOLDER / "wikitext.dart", "w") as f:
     f.write(dart_repr(ast))
 
+preamble = ""
+with open(FOLDER / "preamble.sty", "r") as f:
+    preamble = f.read()
+
 tex = generate_latex(
     ast,
-    LatexConfig(
-        font_size=11,
-        preamble_extra=r"""
-\hypersetup{
-    pdftitle={നക്ഷത്രങ്ങളുടെ നാട്ടിൽ},
-    pdfauthor={Wikisource},
-    pdfdisplaydoctitle=true,
-    pdfkeywords={Astronomy, General Science}
-}
-
-\geometry{
-  paperwidth=6in,
-  paperheight=9in,
-  inner=2cm,  % Left margin on odd pages, right margin on even pages
-  outer=1.5cm,    % Right margin on odd pages, left margin on even pages
-  top=2cm,
-  bottom=2cm,
-  headheight=20pt
-}
-
-\titleformat{\chapter}[display]
-  {\normalfont\fontsize{20}{22}\selectfont\bfseries\centering}
-  {\centering അദ്ധ്യായം \thechapter:}
-  {0.2em}
-  {}
-
-% Section numbering: 1.1 Title
-\titleformat{\section}
-  {\normalfont\Large\bfseries}
-  {\thesection}
-  {1em}
-  {}
-
-% only show chap name in the header
-\renewcommand{\chaptermark}[1]{\markboth{#1}{}}
-
-\pagestyle{fancy}
-\fancyhf{} % clear defaults
-
-\fancyfoot[C]{\thepage}
-\fancyhead[L]{നക്ഷത്രങ്ങളുടെ നാട്ടിൽ}
-\fancyhead[R]{\leftmark}
-\fancypagestyle{plain}{
-  \fancyhf{}
-  \fancyfoot[C]{\thepage}
-  \renewcommand{\headrulewidth}{0pt}
-}
-
-"""
-    )
+    LatexConfig(font_size=11, preamble=preamble)
 )
 
 with open(FOLDER / "wikitext.tex", "w") as f:

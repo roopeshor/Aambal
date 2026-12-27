@@ -8,62 +8,12 @@ from wiki_ast.ast_node import *
 
 @dataclass
 class LatexConfig:
-    font_size: float
-    line_spacing: float
-    image_width: str
-    wiki_base_url: str
-    emit_document: bool
-    preamble_extra: str
-    preamble_base: str
-    def __init__(self,
-        font_size: float = 12,
-        line_spacing: float = 1.2,
-        image_width: str = r"0.8\linewidth",
-        wiki_base_url: str = "",
-        emit_document: bool = True,
-        preamble_base: str = "",
-        preamble_extra: str = "",
-    ):
-        self.font_size = font_size
-        self.line_spacing = line_spacing
-        self.image_width = image_width
-        self.wiki_base_url = wiki_base_url
-        self.emit_document = emit_document
-        self.preamble_extra = preamble_extra
-        if not preamble_base:
-            self.preamble_base = (r"""\documentclass[twoside]{book}
-\usepackage{fontspec}
-\usepackage{graphicx}
-\usepackage{adjustbox}
-\usepackage{ulem}
-\usepackage{hyperref}
-\usepackage{array}
-\usepackage{longtable}
-\usepackage{xltabular}
-\usepackage{amsmath,amssymb}
-\usepackage{polyglossia}
-\usepackage{svg}
-\usepackage{geometry}
-\usepackage{bookmark}
-\usepackage{fancyhdr}
-\usepackage{titlesec}
-\usepackage[justification=centering]{caption}
-"""
-rf"\usepackage[fontsize={self.font_size}pt]{{scrextend}}"
-r"""
-\setdefaultlanguage{malayalam}
-\setotherlanguage{english}
-\setmainfont[Script=Malayalam]{RIT Rachana}
-\newfontfamily\malayalamfont[Script=Malayalam, HyphenChar=None]{RIT Rachana}
-\setlanghyphenmins{malayalam}{3}{4}
-\linespread{1.2}
-\widowpenalty=10000
-\clubpenalty=10000
-\raggedbottom
-\sloppy
-
-""")
-
+    font_size: float = 12.0
+    line_spacing: float = 1.2
+    image_width: str = r"0.8\linewidth"
+    wiki_base_url: str = ""
+    emit_document: bool = True
+    preamble: str = ""
 
 class LatexGenerator:
     def __init__(self, config: LatexConfig | None = None):
@@ -295,11 +245,7 @@ class LatexGenerator:
         # Justified/default alignment.
         return content
 
-    def render_running_header(
-        self,
-        node: RunningHeaderNode
-    ) -> str:
-
+    def render_running_header(self, node: RunningHeaderNode) -> str:
         slots = [
             node.left,
             node.left_center,
@@ -344,22 +290,10 @@ class LatexGenerator:
         )
 
     def render_template(self, node: TemplateNode) -> str:
-        """
-        Custom templates should normally have been converted
-        into dedicated AST nodes by the postprocessor.
-        """
-        return (
-            "\n% Unresolved template: "
-            + node.name
-            + "\n"
-        )
+        return "\n% Unresolved template: {node.name}\n"
 
     def render_parser_function(self, node: ParserFunctionNode) -> str:
-        return (
-            "\n% Unresolved parser function: "
-            + node.raw
-            + "\n"
-        )
+        return f"\n% Unresolved parser function: {node.raw}\n"
 
     def render_image(self, node: ImageNode) -> str:
         filename = node.target.strip()
@@ -413,14 +347,9 @@ class LatexGenerator:
 
         return label
 
-    def render_external_link(
-        self,
-        node: ExternalLinkNode
-    ) -> str:
-
+    def render_external_link(self, node: ExternalLinkNode) -> str:
         label = node.label or node.target
         label = self.escape_text(label)
-
         return rf"\href{{{node.target}}}{{{label}}}"
 
     def render_table(self, node: TableNode) -> str:
@@ -429,9 +358,7 @@ class LatexGenerator:
             default=1
         )
 
-        column_spec = "|" + "|".join(
-            ["L"] * column_count
-        ) + "|"
+        column_spec = "|" + "|".join(["L"] * column_count) + "|"
 
         output = [
             "\n\\begin{center}\n\\newcolumntype{L}{>{\\raggedright\\arraybackslash}X}",
@@ -463,26 +390,22 @@ class LatexGenerator:
 
     def render_list(self, node: ListNode) -> str:
         environment = "enumerate" if node.ordered else "itemize"
-
         items = "\n".join(
             self.render_list_item(item)
             for item in node.nodes
         )
-
         return (
             f"\\begin{{{environment}}}\n"
             f"{items}\n"
             f"\\end{{{environment}}}"
         )
 
-
     def render_comment(self, node: CommentNode) -> str:
         return "% " + node.value.replace("\n", "\n% ") + "\n"
 
     def document_wrapper(self, body: str) -> str:
         return (
-            f"{self.config.preamble_base}\n"
-            f"{self.config.preamble_extra}\n"
+            f"{self.config.preamble}\n"
             "\\begin{document}\n"
             + body +
             "\n\\end{document}\n"

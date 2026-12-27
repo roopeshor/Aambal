@@ -1,0 +1,72 @@
+\documentclass[twoside]{book}
+\usepackage{fontspec}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{ulem}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{xltabular}
+\usepackage{amsmath,amssymb}
+\usepackage{polyglossia}
+\usepackage{svg}
+\usepackage[
+  paperwidth=6in,
+  paperheight=9in,
+  inner=2cm,
+  outer=1.5cm,
+  top=2cm,
+  bottom=2cm,
+  headheight=20pt
+]{geometry}
+\usepackage{bookmark}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[justification=centering]{caption}
+\usepackage[fontsize=11pt]{{scrextend}}
+
+\setdefaultlanguage{malayalam}
+\setotherlanguage{english}
+\setmainfont[Script=Malayalam]{RIT Rachana}
+\newfontfamily\malayalamfont[Script=Malayalam, HyphenChar=None]{RIT Rachana}
+\setlanghyphenmins{malayalam}{3}{4}
+\linespread{1.2}
+\widowpenalty=10000
+\clubpenalty=10000
+\raggedbottom
+\sloppy
+
+\hypersetup{
+    pdftitle={നക്ഷത്രങ്ങളുടെ നാട്ടിൽ},
+    pdfauthor={Wikisource},
+    pdfdisplaydoctitle=true,
+    pdfkeywords={Astronomy, General Science}
+}
+
+\titleformat{\chapter}[display]
+  {\normalfont\fontsize{20}{22}\selectfont\bfseries\centering}
+  {\centering അദ്ധ്യായം \thechapter:}
+  {0.2em}
+  {}
+
+% Section numbering: 1.1 Title
+\titleformat{\section}
+  {\normalfont\Large\bfseries}
+  {\thesection}
+  {1em}
+  {}
+
+% only show chap name in the header
+\renewcommand{\chaptermark}[1]{\markboth{#1}{}}
+
+\pagestyle{fancy}
+\fancyhf{} % clear defaults
+
+\fancyfoot[C]{\thepage}
+\fancyhead[L]{നക്ഷത്രങ്ങളുടെ നാട്ടിൽ}
+\fancyhead[R]{\leftmark}
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyfoot[C]{\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+}
