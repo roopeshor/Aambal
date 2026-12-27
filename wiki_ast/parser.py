@@ -70,18 +70,6 @@ IMAGE_OPTIONS = {
 
 LIST_MARKERS = "*#"
 
-ref_count = {
-
-}
-
-def _get_id(node: type) -> str:
-    name = node.__name__
-    if name in ref_count: 
-        ref_count[name] += 1
-    else:
-        ref_count[name] = 1
-    return f"{name}-{ref_count[name]}"
-
 def _get_wiki_image_link(target: str) -> str|None:
     if target.startswith(":"):
         return None

@@ -1,3 +1,4 @@
+from copy import deepcopy
 from typing import cast
 from wiki_ast.ast_node import *
 from wiki_ast.parser import parse_inline, _get_wiki_image_link
@@ -26,6 +27,10 @@ FONT_SCALAR_TAGS = {
 }
 
 PAGE_CNT = 0
+
+def get_cls(cls):
+    return type(cls).__name__.replace("Node", "")
+
 def _get_positional_argument(template: TemplateNode, index: int) -> list[Node]:
     positional = [
         arg for arg in template.nodes
@@ -105,7 +110,7 @@ def _make_sic(template: TemplateNode):
 def _make_fig(template: TemplateNode):
     target = _get_positional_non_node_arg(template, 0)
     display_caption = parse_inline(_get_positional_non_node_arg(template, 1))
-    semantic_caption = parse_inline(_get_positional_non_node_arg(template, 2)) or display_caption
+    semantic_caption = parse_inline(_get_positional_non_node_arg(template, 2)) or deepcopy(display_caption)
     fig_align = _get_positional_non_node_arg(template, 3) or "center"
     cap_pos = _get_positional_non_node_arg(template, 4) or "bottom"
     width = _get_positional_non_node_arg(template, 5)
@@ -613,7 +618,7 @@ def _continue_tables(nodes: list[Node]) -> list[Node]:
                 i += 1
                 continue
 
-            previous_table = result[table_index]
+            previous_table = cast(TableNode, result[table_index])
             # Collect nodes between the previous table and Continue.
             preceding_breaks: list[PageBreakNode] = []
             valid = True
@@ -655,7 +660,7 @@ def _continue_tables(nodes: list[Node]) -> list[Node]:
                 i += 1
                 continue
 
-            next_table = nodes[next_table_index]
+            next_table = cast(TableNode, nodes[next_table_index])
 
             # Validate the previous table's last row and cell.
             if not previous_table.nodes or not isinstance(
@@ -731,6 +736,39 @@ def _remove_breaks_from_title(nodes: list[Node]) -> list[Node]:
         result.append(node)
     return result
 
+current_page = 1
+# per page id count
+def _add_ids(nodes: list[Node], parent_id="") -> list[Node]:
+    global current_page
+    id_count: dict[str, int] = {
+        "other": 0
+    }
+    result = []
+    for node in nodes:
+        cls = get_cls(node) or "other"
+        if isinstance(node, PageBreakNode):
+            current_page += 1
+            id_count = {"other": 0}
+            node.id = f"p{current_page}_PageBreak"
+        
+        id_count[cls] = id_count.get(cls, 0) + 1
+        nid = f"{parent_id}_{cls}{str(id_count[cls])}" if parent_id else f"{cls}{str(id_count[cls])}"
+        node.id = f"p{current_page}_{nid}"
+
+        if isinstance(node, (ImageNode, TableNode)):
+            node.caption = _add_ids(node.caption, nid)
+        
+        if isinstance(node, SectionNode):
+            tid = f"{nid}_Title{id_count.get("Title", 0) + 1}"
+            node.title.id = f"p{current_page}_{tid}"
+            node.title.nodes = _add_ids(node.title.nodes, tid)
+        
+        if isinstance(node, ContainerNode):
+            node.nodes = _add_ids(node.nodes, nid if not isinstance(node, DocumentNode) else "") # type: ignore
+        
+        result.append(node)
+    return result
+
 def postprocess_ast(
     ast: DocumentNode,
     remove_tags=["noinclude"],
@@ -748,6 +786,7 @@ def postprocess_ast(
     continue_tables=True,
     remove_fmts_from_title=True,
     remove_breaks_from_title=True,
+    add_id=True,
     img_src_prefix="",
     remove_templates: list[type]=[],
 ) -> DocumentNode:
@@ -772,7 +811,7 @@ def postprocess_ast(
     if lift_titles_from_align  : ast.nodes = _lift_titles_from_align(ast.nodes)
     if hierarchize_nodes       : ast.nodes = _hierarchize_nodes(ast.nodes)
     if continue_lists          : ast.nodes = _continue_lists(ast.nodes)
-    if continue_tables          : ast.nodes = _continue_tables(ast.nodes)
+    if continue_tables         : ast.nodes = _continue_tables(ast.nodes)
     if rm_ws_around_hw         : ast.nodes = _rm_ws_around_hw(ast.nodes)
     if join_hw                 : ast.nodes = _join_hw(ast.nodes)
     if remove_breaks_from_title: ast.nodes = _remove_breaks_from_title(ast.nodes)
@@ -780,4 +819,5 @@ def postprocess_ast(
     if remove_templates        : ast.nodes = _remove_templates(ast.nodes, remove_templates)
     if img_src_prefix          : ast.nodes = prefix_imgsrc(ast.nodes, img_src_prefix)
     if merge_adjacent_textnodes: ast.nodes = _merge_adjacent_textnode(ast.nodes)
+    if add_id                  : ast.nodes = _add_ids(ast.nodes)
     return ast

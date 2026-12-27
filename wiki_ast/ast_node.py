@@ -30,8 +30,9 @@ class TemplateArgument:
         self.name = _remove_space(self.name) or ""
 
 
-@dataclass(slots=True)
+@dataclass(slots=True, kw_only=True)
 class Node:
+    id:str=""
     # base class
     pass
 
