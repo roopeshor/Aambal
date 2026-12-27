@@ -324,9 +324,9 @@ def _fetch_pages(titles: list[Title], headers) -> dict[Title, str]:
             "revisions", [{}]
         )[0].get("slots", {})
 
-        content = slots.get("main", {}).get("content", "")
+        content:str = slots.get("main", {}).get("content", "")
 
-        result[title] = content
+        result[title] = content.rstrip()
 
     return result
 

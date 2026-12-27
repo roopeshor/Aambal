@@ -407,6 +407,33 @@ def _merge_adjacent_textnode(nodes: list[Node]) -> list[Node]:
             result.append(node)
     return result
 
+def _split_double_lb(nodes: list[Node]) -> list[Node]:
+    """Splits text nodes containing more than 1 newline characters"""
+
+    result = []
+    for node in nodes:
+        if isinstance(node, ContainerNode):
+            node.nodes = _split_double_lb(node.nodes)
+            if isinstance(node, SectionNode):
+                node.title.nodes = _split_double_lb(node.title.nodes)
+        elif isinstance(node, TextNode):
+            splits = node.value.split("\n\n")
+            l = len(splits)
+            print(splits)
+            if l == 1:
+                node.value = splits[0].strip("\n")
+            else:
+                i = 0
+                while i < l-1:
+                    s = splits[i].strip("\n")
+                    if s:
+                        result.append(TextNode(value=f"{s}\n\n"))
+                    i += 1
+                result.append(TextNode(value=f"{splits[i].strip("\n")}"))
+                continue
+        result.append(node)
+    return result
+
 def _lift_titles_from_align(nodes: list[Node]) -> list[Node]:
     """Pull Title from align and container tags
     
@@ -786,6 +813,7 @@ def postprocess_ast(
     remove_fmts_from_title=True,
     remove_breaks_from_title=True,
     add_id=True,
+    split_double_lb=True,
     img_src_prefix="",
     remove_templates: list[type]=[],
 ) -> DocumentNode:
@@ -818,5 +846,6 @@ def postprocess_ast(
     if remove_templates        : ast.nodes = _remove_templates(ast.nodes, remove_templates)
     if img_src_prefix          : ast.nodes = prefix_imgsrc(ast.nodes, img_src_prefix)
     if merge_adjacent_textnodes: ast.nodes = _merge_adjacent_textnode(ast.nodes)
+    if split_double_lb         : ast.nodes = _split_double_lb(ast.nodes)
     if add_id                  : ast.nodes = _add_ids(ast.nodes)
     return ast

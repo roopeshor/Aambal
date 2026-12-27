@@ -52,7 +52,7 @@ class LatexGenerator:
             return self.render_title(node)
 
         if isinstance(node, LineBreakNode):
-            return r"\\"
+            return "\\\\\n"
 
         if isinstance(node, TeXNode):
             return self.render_tex(node)

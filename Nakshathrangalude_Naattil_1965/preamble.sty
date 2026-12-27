@@ -25,6 +25,7 @@
 \usepackage[justification=centering]{caption}
 \usepackage[fontsize=11pt]{{scrextend}}
 \usepackage{luacode}
+\usepackage[indent]{parskip}
 
 \setdefaultlanguage{malayalam}
 \setotherlanguage{english}
@@ -96,17 +97,19 @@ end, "malayalam_clean_breaks")
 }
 
 \titleformat{\chapter}[display]
-  {\normalfont\fontsize{20}{22}\selectfont\bfseries\centering}
+  {\normalfont\fontsize{18}{18}\selectfont\bfseries\centering}
   {\centering അദ്ധ്യായം \thechapter:}
-  {0.2em}
+  {0em}
   {}
 
 % Section numbering: 1.1 Title
 \titleformat{\section}
-  {\normalfont\Large\bfseries}
+  {\normalfont\fontsize{16}{16}\selectfont\bfseries}
   {\thesection}
-  {1em}
+  {.8em}
   {}
+%\titlespacing*{\chapter}{left}{before-sep}{after-sep}
+ \titlespacing*{\chapter}{0pt}{50pt}{10pt}
 
 % only show chap name in the header
 \renewcommand{\chaptermark}[1]{\markboth{#1}{}}
