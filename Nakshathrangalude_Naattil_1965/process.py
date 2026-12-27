@@ -1,6 +1,6 @@
+import re
 from typing import cast
 from pathlib import Path
-import re
 
 from wiki_ast import (
     build_ast,
@@ -13,11 +13,14 @@ from wiki_ast import (
     ContainerNode,
     TitleNode,
     TextNode,
+    LineBreakNode,
     prefix_imgsrc,
+    substitute_nodes
 )
 from wiki_gen.latex import generate_latex, LatexConfig
 from net.download import download_book, download_images
 from vars.info import EMAIL, USERNAME
+
 
 DOC = "Nakshathrangalude_Naattil_1965"
 FOLDER = Path(DOC)
@@ -58,6 +61,19 @@ ast = postprocess_ast(ast)
 
 ast.nodes = cast(list[Node], remove_heading_numbering(ast.nodes))
 
+SUBSTITUTIONS = {
+    "p40_Section5_Image1": {
+        "target": "File:Full_moon,_March_13,_2025._Taken_with_a_Nikon_Z6II_camera_and_Sigma_150-600mm_f_5-6.3_DG_OS_HSM_lens.jpg",
+        "print_width": ".5",
+        "caption": [
+            TextNode(value="പൂൎണ്ണചന്ദ്രൻ"),
+            LineBreakNode(),
+            TextNode(value=" by Neuroforever, Wikimedia Commons, CC BY-SA 4.0"),
+        ]
+    }
+}
+ast.nodes = substitute_nodes(ast.nodes, SUBSTITUTIONS)
+
 nodes = list_nodes(ast.nodes)
 images = cast(list[ImageNode], nodes[ImageNode])
 
@@ -68,10 +84,29 @@ download_images(
     dir=FOLDER / "figs"
 )
 
+
+SUBSTITUTIONS = {
+    "p34_Section5_Image1": {
+        "target": "Luna-3.jpg",
+        "print_width": ".5",
+    },
+    "p37_Section5_Image1": {
+        "target": "andromeda.jpeg",
+        "print_width": ".8",
+    },
+}
+ast.nodes = substitute_nodes(ast.nodes, SUBSTITUTIONS)
+
 ast.nodes = prefix_imgsrc(ast.nodes, "figs/")
+
 ## save things for inspection:
 with open(FOLDER / "wikitext.dart", "w") as f:
     f.write(dart_repr(ast))
+
+
+
+
+
 
 preamble = ""
 with open(FOLDER / "preamble.sty", "r") as f:

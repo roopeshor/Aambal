@@ -108,6 +108,7 @@ class ImageNode(SingletonNode):
     caption: list[Node] = field(default_factory=list)
     attrs: dict[str, Any] = field(default_factory=dict)
     options: list[str] = field(default_factory=list)
+    print_width: str = "0.8"
 
 @dataclass(slots=True)
 class LineBreakNode(SingletonNode):

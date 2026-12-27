@@ -210,7 +210,6 @@ def download_images(images: list[ImageNode], username:str, email:str, dir: str |
         try:
             filename = node.target
             fpath = dir / filename
-            print(fpath)
             if Path(fpath).is_file():
                 print(f"already exists: {node.target}")
             else:

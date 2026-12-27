@@ -151,7 +151,6 @@ def _make_heading(template: TemplateNode) -> TitleNode:
     align = _get_positional_non_node_arg(template, 3)
     numbered = _get_positional_non_node_arg(template, 4) or "numbered"
     nodes = _get_positional_argument(template, 0)
-    print(template.nodes)
     if align != "":
         nodes: list[Node] = [AlignNode(
             nodes=nodes,

@@ -269,7 +269,7 @@ class LatexGenerator:
         columns = "L" * len(cells)
 
         return (
-            "\n\\noindent\newcolumntype{{L}}{>{\raggedright\arraybackslash}X}\n\\begin{xltabular}{\\textwidth}{"
+            "\n\\noindent\newcolumntype{{L}}{>{\raggedright\arraybackslash}X}\n\\begin{xltabular}{\\linewidth}{"
             + columns
             + "}\n"
             + " & ".join(cells)
@@ -295,27 +295,25 @@ class LatexGenerator:
     def render_parser_function(self, node: ParserFunctionNode) -> str:
         return f"\n% Unresolved parser function: {node.raw}\n"
 
+    def get_width(self, w: str):
+        try:
+            f = float(w)
+            if (f <= 1.0): return fr"{f}\linewidth"
+            return fr"{f}px"
+        except:
+            pass
+        return self.config.image_width
+
     def render_image(self, node: ImageNode) -> str:
         filename = node.target.strip()
-        options = []
-        for option in node.options:
-            option = option.strip()
-            if "=" in option:
-                key, value = option.split("=", 1)
-                if key.casefold() == "width":
-                    options.append(f"width={value}")
-
-            elif option.casefold() == "frameless":
-                options.append(f"width={self.config.image_width}")
-
-        if not options:
-            options.append(f"width={self.config.image_width}")
-
+        
+        w = self.get_width(node.print_width)
+        options = [f"width={w}"]
         command = "includesvg" if filename.endswith("svg") else "includegraphics"
-        include = (f"""\n\\maxsizebox{{{self.config.image_width}}}{{0.95\\textheight}}{{
+        include = (f"""\n\\maxsizebox{{{w}}}{{0.95\\textheight}}{{
 \\{command}["""
             + ",".join(options)
-            + "]{\\detokenize{\"" + filename + "\"}}\n}\n"
+            + "]{\\detokenize{" + filename + "}}\n}\n"
         )
 
         if node.caption:
@@ -362,7 +360,7 @@ class LatexGenerator:
 
         output = [
             "\n\\begin{center}\n\\newcolumntype{L}{>{\\raggedright\\arraybackslash}X}",
-            f"\\begin{{xltabular}}{{\\textwidth}}{{{column_spec}}}",
+            f"\\begin{{xltabular}}{{\\linewidth}}{{{column_spec}}}",
             "\\hline",
         ]
 
