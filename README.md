@@ -13,7 +13,7 @@ cd Nakshathrangalude_Naattil_1965
 lualatex --shell-escape wikitext.tex
 ```
 
-Once you have downloaded the wikitext, you can switch downloaded option in [L26](Nakshathrangalude_Naattil_1965/process.py#L26) to avoid unnecessary server load. Images are cached by default. Use your Wikimedia username and email in `vars/info.py` file (for making header request):
+Once you have downloaded the wikitext, you can switch downloaded option `downloaded = False` in [process.py](Nakshathrangalude_Naattil_1965/process.py) to avoid unnecessary server load. Images are cached by default. Use your Wikimedia username and email in `vars/info.py` file (for making header request):
 ```py
 USERNAME="your username"
 EMAIL="your email"
