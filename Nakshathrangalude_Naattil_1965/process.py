@@ -26,7 +26,7 @@ DOC = "Nakshathrangalude_Naattil_1965"
 FOLDER = Path(DOC)
 
 wikitext = ""
-downloaded = 1
+downloaded = False
 if not downloaded:
     wikitext = download_book(
         f"സൂചിക:{DOC}.pdf",
