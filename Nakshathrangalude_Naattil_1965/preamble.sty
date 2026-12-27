@@ -24,17 +24,69 @@
 \usepackage{titlesec}
 \usepackage[justification=centering]{caption}
 \usepackage[fontsize=11pt]{{scrextend}}
+\usepackage{luacode}
 
 \setdefaultlanguage{malayalam}
 \setotherlanguage{english}
-\setmainfont[Script=Malayalam]{RIT Rachana}
-\newfontfamily\malayalamfont[Script=Malayalam, HyphenChar=None]{RIT Rachana}
+
+% Remove HyphenChar=None and use HarfBuzz for proper Indic shaping
+\setmainfont[Script=Malayalam, Renderer=HarfBuzz]{RIT Rachana}
+\newfontfamily\malayalamfont[Script=Malayalam, Renderer=HarfBuzz]{RIT Rachana}
+% Lowering these allows more break points if needed
 \setlanghyphenmins{malayalam}{3}{4}
 \linespread{1.2}
 \widowpenalty=10000
 \clubpenalty=10000
 \raggedbottom
 \sloppy
+
+%% For removing hyphenation mark
+\begin{luacode*}
+local protected_chars = {
+  [0x0D7F] = true, -- ൎ (chillu r / repaya)
+  [0x0D4D] = true, -- ് (virama / chandrakkala)
+}
+
+local function is_protected_glyph(n)
+  if not n then return false end
+  if n.id == node.id("glyph") then
+    return protected_chars[n.char] == true
+  end
+  return false
+end
+
+local function fix_malayalam_breaks(head)
+  local disc_id = node.id("disc")
+  local n = head
+  while n do
+    local next_n = n.next
+    if n.id == disc_id then
+      local prev_n = n.prev
+      if is_protected_glyph(prev_n) or is_protected_glyph(next_n) then
+        -- Remove discretionary break opportunity completely
+        head = node.remove(head, n)
+        node.free(n)
+      else
+        -- Keep break, suppress visible hyphen glyph
+        if n.pre then
+          node.flush_list(n.pre)
+          n.pre = nil
+        end
+        if n.post then
+          node.flush_list(n.post)
+          n.post = nil
+        end
+      end
+    end
+    n = next_n
+  end
+  return head
+end
+
+luatexbase.add_to_callback("pre_linebreak_filter", function(head)
+  return fix_malayalam_breaks(head)
+end, "malayalam_clean_breaks")
+\end{luacode*}
 
 \hypersetup{
     pdftitle={നക്ഷത്രങ്ങളുടെ നാട്ടിൽ},
