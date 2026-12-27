@@ -8,13 +8,30 @@ from wiki_ast.ast_node import *
 
 @dataclass
 class LatexConfig:
-    font_size: float = 12
-    line_spacing: float = 1.2
-    image_width: str = r"0.8\linewidth"
-    wiki_base_url: str | None = None
-    emit_document: bool = True
-    preamble_extra: str = ""
-    preamble_base: str = r"""\documentclass[13pt,openany]{book}
+    font_size: float
+    line_spacing: float
+    image_width: str
+    wiki_base_url: str
+    emit_document: bool
+    preamble_extra: str
+    preamble_base: str
+    def __init__(self,
+        font_size: float = 12,
+        line_spacing: float = 1.2,
+        image_width: str = r"0.8\linewidth",
+        wiki_base_url: str = "",
+        emit_document: bool = True,
+        preamble_base: str = "",
+        preamble_extra: str = "",
+    ):
+        self.font_size = font_size
+        self.line_spacing = line_spacing
+        self.image_width = image_width
+        self.wiki_base_url = wiki_base_url
+        self.emit_document = emit_document
+        self.preamble_extra = preamble_extra
+        if not preamble_base:
+            self.preamble_base = (r"""\documentclass[twoside]{book}
 \usepackage{fontspec}
 \usepackage{graphicx}
 \usepackage{ulem}
@@ -26,17 +43,24 @@ class LatexConfig:
 \usepackage{polyglossia}
 \usepackage{svg}
 \usepackage{geometry}
+\usepackage{bookmark}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+"""
+rf"\usepackage[fontsize={self.font_size}pt]{{scrextend}}"
+r"""
 \setdefaultlanguage{malayalam}
 \setotherlanguage{english}
-\setmainfont[Script=Malayalam, HyphenChar="00AD]{RIT Rachana}
-\newfontfamily\malayalamfont{RIT Rachana}[Script=Malayalam]
+\setmainfont[Script=Malayalam]{RIT Rachana}
+\newfontfamily\malayalamfont[Script=Malayalam, HyphenChar=None]{RIT Rachana}
 \setlanghyphenmins{malayalam}{3}{4}
 \linespread{1.2}
 \widowpenalty=10000
 \clubpenalty=10000
 \raggedbottom
 \sloppy
-"""
+
+""")
 
 
 class LatexGenerator:
@@ -354,7 +378,7 @@ class LatexGenerator:
         include = (
             f"\\{command}["
             + ",".join(options)
-            + "]{\\detokenize{" + filename + "}}"
+            + "]{\\detokenize{\"" + filename + "\"}}"
         )
 
         if node.caption:

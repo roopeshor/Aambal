@@ -1,4 +1,3 @@
-from copy import deepcopy
 from typing import Tuple, Union, Sequence
 
 import wikitextparser as wtp
@@ -83,11 +82,7 @@ def _get_id(node: type) -> str:
         ref_count[name] = 1
     return f"{name}-{ref_count[name]}"
 
-
-def parse_image_link(obj: wtp.WikiLink) -> ImageNode | None:
-    target = obj.title.strip()
-    # A leading colon makes this an ordinary link,
-    # rather than an embedded image.
+def _get_wiki_image_link(target: str) -> str|None:
     if target.startswith(":"):
         return None
     namespace, separator, filename = target.partition(":")
@@ -97,6 +92,14 @@ def parse_image_link(obj: wtp.WikiLink) -> ImageNode | None:
         return None
     if not filename.strip():
         return None
+    return filename
+
+def parse_image_link(obj: wtp.WikiLink) -> ImageNode | None:
+    filename = _get_wiki_image_link(obj.title.strip())
+    if filename is None:
+        return None
+    # A leading colon makes this an ordinary link,
+    # rather than an embedded image.
     raw_options = obj.text or ""
     options = []
     caption_parts = []

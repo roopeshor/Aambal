@@ -13,7 +13,7 @@ cd Nakshathrangalude_Naattil_1965
 xelatex --shell-escape wikitext.tex
 ```
 
-Once you have downloaded the wikitext, you can comment [L28-L34](Nakshathrangalude_Naattil_1965/process.py#L28-L34) and uncomment [L37-L38](Nakshathrangalude_Naattil_1965/process.py#L37-L38) to avoid unnecessary server load. Images are cached by default. Use your Wikimedia username and email in `vars/info.py` file (for making header request):
+Once you have downloaded the wikitext, you can switch downloaded option in [L26](Nakshathrangalude_Naattil_1965/process.py#L26) to avoid unnecessary server load. Images are cached by default. Use your Wikimedia username and email in `vars/info.py` file (for making header request):
 ```py
 USERNAME="your username"
 EMAIL="your email"

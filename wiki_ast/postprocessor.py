@@ -1,7 +1,8 @@
 from typing import cast
 from wiki_ast.ast_node import *
-from wiki_ast.parser import parse_inline
+from wiki_ast.parser import parse_inline, _get_wiki_image_link
 import re
+
 # Template aliases
 TEMPLATE_ALIASES = {
     "c": "c",
@@ -102,16 +103,21 @@ def _make_sic(template: TemplateNode):
     )
 
 def _make_fig(template: TemplateNode):
-    src = _get_positional_non_node_arg(template, 0)
-    caption = parse_inline(_get_positional_non_node_arg(template, 1))
-    fig_align = _get_positional_non_node_arg(template, 2)
-    cap_pos = _get_positional_non_node_arg(template, 3)
+    target = _get_positional_non_node_arg(template, 0)
+    display_caption = parse_inline(_get_positional_non_node_arg(template, 1))
+    semantic_caption = parse_inline(_get_positional_non_node_arg(template, 2))
+    fig_align = _get_positional_non_node_arg(template, 3) or "center"
+    cap_pos = _get_positional_non_node_arg(template, 4) or "bottom"
+    width = _get_positional_non_node_arg(template, 5)
+    filename = _get_wiki_image_link(target.strip()) or ""
     return ImageNode(
-        target=src,
-        caption=caption,
+        target=filename,
+        caption=semantic_caption,
         attrs={
+            "ws_caption":display_caption,
             "fig_align": fig_align,
             "cap_pos": cap_pos,
+            "width": width,
         }
     )
 
@@ -131,7 +137,7 @@ def _make_hyph_word(template: TemplateNode) -> HWSNode|HWENode:
     if template.name == "hwe": return HWENode(end=a1, full=a2)
     else: return HWSNode(start=a1, full=a2)
 
-def _make_pagebreak(template: TemplateNode) -> PageBreakNode:
+def _make_pagebreak() -> PageBreakNode:
     global PAGE_CNT
     PAGE_CNT += 1
     return PageBreakNode(page=PAGE_CNT)
@@ -159,6 +165,8 @@ def _make_continue(N: TemplateNode) -> ContinueNode | TemplateNode:
                 "level": level
             }
         )
+    elif N.nodes[0].value == "table":
+        return ContinueNode(item=Cntn.Table)
     return N
 
 def _hierarchize_nodes(nodes: list[Node]) -> list[Node]:
@@ -297,8 +305,6 @@ def _join_hw(nodes: list[Node]) -> list[Node]:
         elif isinstance(N, ContainerNode):
             last_hws_i = -1
             N.nodes = _join_hw(N.nodes)
-        elif not isinstance(N, (CommentNode, PageBreakNode)):
-            last_hws_i = -1
         result.append(N)
     return result
 
@@ -314,7 +320,7 @@ def _substitute_templates(nodes: list[Node]) -> list[Node]:
             elif template_type == "sic": N = _make_sic(N)
             elif template_type == "hw": N = _make_hyph_word(N)
             elif template_type == "pic": N = _make_fig(N)
-            elif template_type == "pagebreak": N = _make_pagebreak(N)
+            elif template_type == "pagebreak": N = _make_pagebreak()
             elif template_type == "heading":
                 result.append(TextNode(value="\n\n")) # minor fix to make heads appear in next line
                 N = _make_heading(N)
@@ -623,7 +629,7 @@ def postprocess_ast(
     remove_fmts_from_title=True,
     remove_breaks_from_title=True,
     img_src_prefix="",
-    remove_templates: list[type]=[PageBreakNode],
+    remove_templates: list[type]=[],
 ) -> DocumentNode:
     """
     Run all post-processing transformations on a DocumentNode with given configs

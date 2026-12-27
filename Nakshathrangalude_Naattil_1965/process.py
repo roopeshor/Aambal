@@ -23,19 +23,18 @@ DOC = "Nakshathrangalude_Naattil_1965"
 FOLDER = Path(DOC)
 
 wikitext = ""
-
-# if not downloaded
-wikitext = download_book(
-    f"സൂചിക:{DOC}.pdf",
-    username=USERNAME,
-    email=EMAIL,
-    page_range=(9, 91),
-    output_file=f"{DOC}/wikitext.wiki"
-)
-
-# ## if already downloaded
-# with open(FOLDER / "wikitext.wiki", "r") as f:
-#     wikitext = f.read()
+downloaded = 1
+if not downloaded:
+    wikitext = download_book(
+        f"സൂചിക:{DOC}.pdf",
+        username=USERNAME,
+        email=EMAIL,
+        page_range=(9, 91),
+        output_file=f"{DOC}/wikitext.wiki"
+    )
+else:
+    with open(FOLDER / "wikitext.wiki", "r") as f:
+        wikitext = f.read()
 
 ast = build_ast(wikitext)
 ast = postprocess_ast(ast)
@@ -61,6 +60,7 @@ ast.nodes = cast(list[Node], remove_heading_numbering(ast.nodes))
 
 nodes = list_nodes(ast.nodes)
 images = cast(list[ImageNode], nodes[ImageNode])
+
 download_images(
     images=images,
     username=USERNAME,
@@ -76,11 +76,8 @@ with open(FOLDER / "wikitext.dart", "w") as f:
 tex = generate_latex(
     ast,
     LatexConfig(
+        font_size=11,
         preamble_extra=r"""
-\usepackage{fancyhdr}
-\usepackage{titlesec}
-\geometry{margin=1in, headheight=20pt}
-
 \hypersetup{
     pdftitle={നക്ഷത്രങ്ങളുടെ നാട്ടിൽ},
     pdfauthor={Wikisource},
@@ -88,8 +85,18 @@ tex = generate_latex(
     pdfkeywords={Astronomy, General Science}
 }
 
+\geometry{
+  paperwidth=6in,
+  paperheight=9in,
+  inner=2cm,  % Left margin on odd pages, right margin on even pages
+  outer=1.5cm,    % Right margin on odd pages, left margin on even pages
+  top=2cm,
+  bottom=2cm,
+  headheight=20pt
+}
+
 \titleformat{\chapter}[display]
-  {\normalfont\huge\bfseries\centering}
+  {\normalfont\fontsize{20}{22}\selectfont\bfseries\centering}
   {\centering അദ്ധ്യായം \thechapter:}
   {0.2em}
   {}
@@ -107,15 +114,15 @@ tex = generate_latex(
 \pagestyle{fancy}
 \fancyhf{} % clear defaults
 
-\fancyhead[L]{My book}
-\fancyhead[R]{\leftmark}
 \fancyfoot[C]{\thepage}
-
+\fancyhead[L]{നക്ഷത്രങ്ങളുടെ നാട്ടിൽ}
+\fancyhead[R]{\leftmark}
 \fancypagestyle{plain}{
   \fancyhf{}
   \fancyfoot[C]{\thepage}
   \renewcommand{\headrulewidth}{0pt}
 }
+
 """
     )
 )

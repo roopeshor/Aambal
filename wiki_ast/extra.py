@@ -50,7 +50,8 @@ def list_nodes(nodes: list[Node]) -> dict[type, list[Node]]:
         HWSNode: [],
         HWENode: [],
         PageBreakNode: [],
-        ContinueNode: []
+        ContinueNode: [],
+        TemplateArgument: []
     }
     for node in nodes:
         cls = node.__class__
