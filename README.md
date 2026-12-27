@@ -10,7 +10,7 @@ For Getting started:
 pip install -r requirements.txt
 py -m Nakshathrangalude_Naattil_1965.process
 cd Nakshathrangalude_Naattil_1965
-xelatex --shell-escape wikitext.tex
+lualatex --shell-escape wikitext.tex
 ```
 
 Once you have downloaded the wikitext, you can switch downloaded option in [L26](Nakshathrangalude_Naattil_1965/process.py#L26) to avoid unnecessary server load. Images are cached by default. Use your Wikimedia username and email in `vars/info.py` file (for making header request):
